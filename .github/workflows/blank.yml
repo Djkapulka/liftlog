@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lift Log + Next Set Recommender</title>
+  <style>
+    :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; }
+    body { margin: 0; background: #0b0d10; color: #e9eef5; }
+    header { padding: 16px 18px; border-bottom: 1px solid #1b2430; position: sticky; top:0; background:#0b0d10; z-index:10;}
+    h1 { margin: 0; font-size: 18px; }
+    main { padding: 18px; max-width: 980px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 900px) { .grid { grid-template-columns: 360px 1fr; } }
+    .card { background: #11161d; border: 1px solid #1b2430; border-radius: 14px; padding: 14px; }
+    label { display:block; font-size: 12px; opacity: .9; margin: 10px 0 6px; }
+    input, select, button, textarea {
+      width: 100%; box-sizing: border-box; border-radius: 10px; border: 1px solid #263244;
+      background: #0c1117; color: #e9eef5; padding: 10px 12px; font-size: 14px;
+    }
+    textarea { min-height: 72px; resize: vertical; }
+    .row { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row3 { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    button { cursor: pointer; border: 1px solid #2b3a4f; background: #132033; }
+    button:hover { filter: brightness(1.08); }
+    .muted { opacity: .8; font-size: 12px; }
+    .good { color: #6ee7b7; }
+    .warn { color: #fbbf24; }
+    .bad  { color: #fb7185; }
+    table { width:100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #1b2430; text-align: left; vertical-align: top;}
+    th { font-size: 12px; opacity: .85; }
+    .pill { display:inline-block; padding: 2px 8px; border-radius: 999px; border:1px solid #2b3a4f; font-size: 12px; opacity:.95;}
+    .flex { display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+    .right { margin-left:auto; }
+    .tiny { font-size: 11px; opacity:.75; }
+    .split { display:flex; gap: 10px; align-items:center; flex-wrap:wrap;}
+    .split > * { flex: 1; min-width: 160px;}
+    .danger { background:#2a0f17; border-color:#5b1b2d; }
+  </style>
+</head>
+<body>
+<header class="flex">
+  <h1>Lift Log + Next Lift Recommender</h1>
+  <span class="pill">Saved in your browser</span>
+</header>
+
+<main>
+  <div class="grid">
+    <!-- LEFT: ENTRY + SETTINGS -->
+    <section class="card">
+      <h2 style="margin:0 0 10px;font-size:16px;">Log a set</h2>
+      <div class="muted">Enter your best/heaviest working set for the day (or any key set you want to drive progression).</div>
+
+      <label>Lift</label>
+      <input id="liftName" placeholder="e.g., Bench Press" />
+
+      <div class="row">
+        <div>
+          <label>Weight (lbs)</label>
+          <input id="weight" type="number" inputmode="decimal" placeholder="e.g., 110" />
+        </div>
+        <div>
+          <label>Reps</label>
+          <input id="reps" type="number" inputmode="numeric" placeholder="e.g., 5" />
+        </div>
+      </div>
+
+      <div class="row3">
+        <div>
+          <label>Sets (optional)</label>
+          <input id="sets" type="number" inputmode="numeric" placeholder="e.g., 3" />
+        </div>
+        <div>
+          <label>RIR (optional)</label>
+          <input id="rir" type="number" inputmode="numeric" placeholder="e.g., 1" />
+        </div>
+        <div>
+          <label>Date</label>
+          <input id="date" type="date" />
+        </div>
+      </div>
+
+      <label>Notes (optional)</label>
+      <textarea id="notes" placeholder="Anything: felt easy, grindy, missed last rep, etc."></textarea>
+
+      <div class="row">
+        <button id="saveBtn">Save Set</button>
+        <button id="clearBtn" class="danger">Delete ALL Data</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid #1b2430;margin:14px 0;" />
+
+      <h2 style="margin:0 0 10px;font-size:16px;">Progression settings (per lift)</h2>
+      <div class="muted">These settings control what the recommender suggests next time for the selected lift.</div>
+
+      <label>Selected Lift</label>
+      <select id="liftSelect"></select>
+
+      <div class="row3">
+        <div>
+          <label>Rep range (min)</label>
+          <input id="repMin" type="number" inputmode="numeric" value="3" />
+        </div>
+        <div>
+          <label>Rep range (max)</label>
+          <input id="repMax" type="number" inputmode="numeric" value="5" />
+        </div>
+        <div>
+          <label>Weight jump (lbs)</label>
+          <input id="jump" type="number" inputmode="decimal" value="2.5" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>RIR target (optional)</label>
+          <input id="rirTarget" type="number" inputmode="numeric" value="1" />
+          <div class="tiny">If you report RIR, the app uses it to adjust aggressiveness.</div>
+        </div>
+        <div>
+          <label>Rounding (lbs)</label>
+          <select id="roundTo">
+            <option value="2.5">2.5</option>
+            <option value="5">5</option>
+            <option value="1">1</option>
+          </select>
+          <div class="tiny">If your gym only has 5-lb jumps, pick 5.</div>
+        </div>
+      </div>
+
+      <button id="saveSettingsBtn">Save Settings for Lift</button>
+    </section>
+
+    <!-- RIGHT: RECOMMENDATION + HISTORY -->
+    <section class="card">
+      <div class="flex" style="gap:12px;">
+        <h2 style="margin:0;font-size:16px;">Recommendation</h2>
+        <span id="statusPill" class="pill right">No data yet</span>
+      </div>
+
+      <div id="recBox" style="margin-top:10px;">
+        <div class="muted">Log a set, then select the lift to see your next target.</div>
+      </div>
+
+      <hr style="border:none;border-top:1px solid #1b2430;margin:14px 0;" />
+
+      <div class="flex">
+        <h2 style="margin:0;font-size:16px;">History</h2>
+        <div class="right split">
+          <button id="exportBtn">Export JSON</button>
+          <button id="importBtn">Import JSON</button>
+        </div>
+      </div>
+
+      <div class="tiny" style="margin:8px 0 10px;">
+        Tip: use this for bench: set rep range 3–5 on heavy day, and create a separate lift like “Bench (Volume)” with 6–8 reps.
+      </div>
+
+      <div style="overflow:auto;">
+        <table id="historyTable">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Lift</th>
+              <th>Set</th>
+              <th>Est. 1RM</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script>
+  // ---------- Storage ----------
+  const KEY_LOG = "liftlog_v1_entries";
+  const KEY_SETTINGS = "liftlog_v1_settings";
+
+  function loadEntries() {
+    try { return JSON.parse(localStorage.getItem(KEY_LOG)) ?? []; }
+    catch { return []; }
+  }
+  function saveEntries(entries) {
+    localStorage.setItem(KEY_LOG, JSON.stringify(entries));
+  }
+  function loadSettings() {
+    try { return JSON.parse(localStorage.getItem(KEY_SETTINGS)) ?? {}; }
+    catch { return {}; }
+  }
+  function saveSettings(settings) {
+    localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings));
+  }
+
+  // ---------- Helpers ----------
+  function todayISO() {
+    const d = new Date();
+    const off = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - off*60000);
+    return local.toISOString().slice(0,10);
+  }
+
+  function epley1RM(weight, reps) {
+    // Epley: 1RM = w * (1 + reps/30)
+    if (!weight || !reps) return 0;
+    return weight * (1 + (reps / 30));
+  }
+
+  function roundTo(value, step) {
+    if (!step) return value;
+    return Math.round(value / step) * step;
+  }
+
+  function getLiftList(entries) {
+    const set = new Set(entries.map(e => e.lift.trim()).filter(Boolean));
+    return Array.from(set).sort((a,b)=>a.localeCompare(b));
+  }
+
+  function getLastEntryForLift(entries, lift) {
+    const filtered = entries.filter(e => e.lift === lift);
+    filtered.sort((a,b)=> (a.date < b.date ? 1 : -1));
+    return filtered[0] ?? null;
+  }
+
+  function defaultLiftSettings() {
+    return { repMin: 3, repMax: 5, jump: 2.5, rirTarget: 1, roundTo: 2.5 };
+  }
+
+  function getSettingsForLift(settings, lift) {
+    return settings[lift] ?? defaultLiftSettings();
+  }
+
+  // ---------- Recommendation Logic ----------
+  function recommendNext(last, cfg) {
+    if (!last) return null;
+
+    const repMin = Number(cfg.repMin);
+    const repMax = Number(cfg.repMax);
+    const jump = Number(cfg.jump);
+    const rirTarget = Number(cfg.rirTarget);
+    const roundStep = Number(cfg.roundTo);
+
+    const w = Number(last.weight);
+    const r = Number(last.reps);
+    const rir = last.rir === "" || last.rir == null ? null : Number(last.rir);
+
+    // Base decision from reps in range
+    let nextW = w;
+    let goalReps = r;
+
+    // If hit/beat top of range -> increase weight, reset reps to repMin
+    if (r >= repMax) {
+      nextW = w + jump;
+      goalReps = repMin;
+      return finalize("Up", nextW, goalReps, "You hit the top of your rep range. Add weight next time.", cfg);
+    }
+
+    // If below min -> decrease weight
+    if (r < repMin) {
+      nextW = w - jump;
+      goalReps = repMin;
+      return finalize("Down", nextW, goalReps, "You were below your rep minimum. Slightly reduce weight and rebuild.", cfg);
+    }
+
+    // In range: use RIR if provided to decide increase vs. add reps
+    if (rir != null) {
+      if (rir >= (rirTarget + 2)) {
+        // Too easy -> add weight even if not at top reps
+        nextW = w + jump;
+        goalReps = repMin;
+        return finalize("Up", nextW, goalReps, "It looked easier than your target (high RIR). Add weight.", cfg);
+      }
+      if (rir <= (rirTarget - 1)) {
+        // Harder than target -> keep weight, aim +1 rep
+        nextW = w;
+        goalReps = Math.min(repMax, r + 1);
+        return finalize("Hold", nextW, goalReps, "It was harder than target. Keep weight and add a rep.", cfg);
+      }
+      // On target -> add a rep
+      nextW = w;
+      goalReps = Math.min(repMax, r + 1);
+      return finalize("Hold", nextW, goalReps, "Good effort near your target RIR. Keep weight and add a rep.", cfg);
+    }
+
+    // No RIR: simple double progression (add reps until repMax, then add weight)
+    nextW = w;
+    goalReps = Math.min(repMax, r + 1);
+    return finalize("Hold", nextW, goalReps, "Stay at the same weight and add a rep. Once you hit the top reps, increase weight.", cfg);
+  }
+
+  function finalize(direction, nextW, goalReps, reason, cfg) {
+    const roundStep = Number(cfg.roundTo);
+    const rounded = roundTo(nextW, roundStep);
+    return { direction, nextWeight: rounded, goalReps, reason };
+  }
+
+  // ---------- UI ----------
+  const els = {
+    liftName: document.getElementById("liftName"),
+    weight: document.getElementById("weight"),
+    reps: document.getElementById("reps"),
+    sets: document.getElementById("sets"),
+    rir: document.getElementById("rir"),
+    date: document.getElementById("date"),
+    notes: document.getElementById("notes"),
+    saveBtn: document.getElementById("saveBtn"),
+    clearBtn: document.getElementById("clearBtn"),
+
+    liftSelect: document.getElementById("liftSelect"),
+    repMin: document.getElementById("repMin"),
+    repMax: document.getElementById("repMax"),
+    jump: document.getElementById("jump"),
+    rirTarget: document.getElementById("rirTarget"),
+    roundTo: document.getElementById("roundTo"),
+    saveSettingsBtn: document.getElementById("saveSettingsBtn"),
+
+    statusPill: document.getElementById("statusPill"),
+    recBox: document.getElementById("recBox"),
+    historyTableBody: document.querySelector("#historyTable tbody"),
+
+    exportBtn: document.getElementById("exportBtn"),
+    importBtn: document.getElementById("importBtn"),
+  };
+
+  let entries = loadEntries();
+  let settings = loadSettings();
+
+  function refreshLiftSelect() {
+    const lifts = getLiftList(entries);
+    els.liftSelect.innerHTML = "";
+    if (lifts.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "No lifts yet";
+      els.liftSelect.appendChild(opt);
+      return;
+    }
+    lifts.forEach(l => {
+      const opt = document.createElement("option");
+      opt.value = l;
+      opt.textContent = l;
+      els.liftSelect.appendChild(opt);
+    });
+  }
+
+  function loadSelectedLiftSettings() {
+    const lift = els.liftSelect.value;
+    if (!lift) return;
+
+    const cfg = getSettingsForLift(settings, lift);
+    els.repMin.value = cfg.repMin;
+    els.repMax.value = cfg.repMax;
+    els.jump.value = cfg.jump;
+    els.rirTarget.value = cfg.rirTarget;
+    els.roundTo.value = String(cfg.roundTo);
+  }
+
+  function renderRecommendation() {
+    const lift = els.liftSelect.value;
+    if (!lift) {
+      els.statusPill.textContent = "No lift selected";
+      els.recBox.innerHTML = `<div class="muted">Log a set, then select a lift.</div>`;
+      return;
+    }
+    const last = getLastEntryForLift(entries, lift);
+    const cfg = getSettingsForLift(settings, lift);
+
+    if (!last) {
+      els.statusPill.textContent = "No data yet";
+      els.recBox.innerHTML = `<div class="muted">No entries found for <b>${lift}</b>.</div>`;
+      return;
+    }
+
+    const rec = recommendNext(last, cfg);
+    const est1rm = epley1RM(Number(last.weight), Number(last.reps));
+    const est1rmRounded = Math.round(est1rm);
+
+    let toneClass = "warn";
+    if (rec.direction === "Up") toneClass = "good";
+    if (rec.direction === "Down") toneClass = "bad";
+
+    els.statusPill.textContent = `${lift}`;
+    els.recBox.innerHTML = `
+      <div class="card" style="margin-top:10px;">
+        <div class="flex">
+          <div>
+            <div class="muted">Last key set</div>
+            <div style="font-size:18px;"><b>${last.weight} lb × ${last.reps}</b> ${last.rir != null && last.rir !== "" ? `<span class="pill">RIR ${last.rir}</span>` : ""}</div>
+            <div class="tiny">Est. 1RM (Epley): <b>${est1rmRounded} lb</b></div>
+          </div>
+          <div class="right">
+            <div class="muted">Next target</div>
+            <div style="font-size:20px;" class="${toneClass}"><b>${rec.nextWeight} lb × ${rec.goalReps}</b></div>
+            <div class="tiny">${rec.reason}</div>
+          </div>
+        </div>
+        <div style="margin-top:10px" class="tiny">
+          Rep range: <b>${cfg.repMin}–${cfg.repMax}</b> • Jump: <b>${cfg.jump}</b> • Round: <b>${cfg.roundTo}</b>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHistory() {
+    // newest first
+    const sorted = [...entries].sort((a,b)=> (a.date < b.date ? 1 : -1));
+    els.historyTableBody.innerHTML = "";
+    sorted.slice(0, 200).forEach(e => {
+      const tr = document.createElement("tr");
+      const est = Math.round(epley1RM(Number(e.weight), Number(e.reps)));
+      tr.innerHTML = `
+        <td>${e.date}</td>
+        <td><b>${e.lift}</b></td>
+        <td>${e.weight} × ${e.reps}${e.sets ? ` <span class="pill">${e.sets} sets</span>` : ""}${e.rir!=="" && e.rir!=null ? ` <span class="pill">RIR ${e.rir}</span>` : ""}</td>
+        <td>${est || ""}</td>
+        <td>${(e.notes || "").replace(/</g,"&lt;")}</td>
+      `;
+      els.historyTableBody.appendChild(tr);
+    });
+  }
+
+  function init() {
+    els.date.value = todayISO();
+    refreshLiftSelect();
+    if (els.liftSelect.options.length > 0) {
+      // default select most recently used lift if possible
+      const last = [...entries].sort((a,b)=> (a.date < b.date ? 1 : -1))[0];
+      if (last) els.liftSelect.value = last.lift;
+      loadSelectedLiftSettings();
+    }
+    renderRecommendation();
+    renderHistory();
+  }
+
+  // ---------- Events ----------
+  els.saveBtn.addEventListener("click", () => {
+    const lift = els.liftName.value.trim();
+    const weight = Number(els.weight.value);
+    const reps = Number(els.reps.value);
+    const sets = els.sets.value === "" ? "" : Number(els.sets.value);
+    const rir  = els.rir.value === "" ? "" : Number(els.rir.value);
+    const date = els.date.value || todayISO();
+    const notes = els.notes.value.trim();
+
+    if (!lift) return alert("Please enter a lift name.");
+    if (!weight || weight <= 0) return alert("Please enter a valid weight.");
+    if (!reps || reps <= 0) return alert("Please enter valid reps.");
+
+    entries.push({ lift, weight, reps, sets, rir, date, notes });
+    saveEntries(entries);
+
+    // Add lift to select and auto-select it
+    refreshLiftSelect();
+    els.liftSelect.value = lift;
+
+    // Ensure settings exist for new lift
+    if (!settings[lift]) {
+      settings[lift] = defaultLiftSettings();
+      saveSettings(settings);
+    }
+    loadSelectedLiftSettings();
+    renderRecommendation();
+    renderHistory();
+
+    // Quick clear inputs for next entry
+    els.liftName.value = lift;
+    els.weight.value = "";
+    els.reps.value = "";
+    els.sets.value = "";
+    els.rir.value = "";
+    els.notes.value = "";
+  });
+
+  els.liftSelect.addEventListener("change", () => {
+    loadSelectedLiftSettings();
+    renderRecommendation();
+  });
+
+  els.saveSettingsBtn.addEventListener("click", () => {
+    const lift = els.liftSelect.value;
+    if (!lift) return alert("No lift selected.");
+
+    const repMin = Number(els.repMin.value);
+    const repMax = Number(els.repMax.value);
+    if (!repMin || !repMax || repMin <= 0 || repMax <= 0 || repMin > repMax) {
+      return alert("Rep range invalid. Make sure min <= max and both > 0.");
+    }
+
+    settings[lift] = {
+      repMin,
+      repMax,
+      jump: Number(els.jump.value) || 2.5,
+      rirTarget: Number(els.rirTarget.value) || 1,
+      roundTo: Number(els.roundTo.value) || 2.5
+    };
+    saveSettings(settings);
+    renderRecommendation();
+    alert(`Saved settings for ${lift}.`);
+  });
+
+  els.clearBtn.addEventListener("click", () => {
+    if (!confirm("Delete ALL saved data on this device?")) return;
+    localStorage.removeItem(KEY_LOG);
+    localStorage.removeItem(KEY_SETTINGS);
+    entries = [];
+    settings = {};
+    init();
+  });
+
+  els.exportBtn.addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ entries, settings }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "liftlog_backup.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  els.importBtn.addEventListener("click", async () => {
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "application/json";
+    inp.onchange = async () => {
+      const file = inp.files[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const parsed = JSON.parse(text);
+        if (!parsed.entries || !parsed.settings) throw new Error("Invalid format");
+        entries = parsed.entries;
+        settings = parsed.settings;
+        saveEntries(entries);
+        saveSettings(settings);
+        init();
+        alert("Imported successfully.");
+      } catch (e) {
+        alert("Import failed. Make sure you selected a valid liftlog_backup.json.");
+      }
+    };
+    inp.click();
+  });
+
+  init();
+</script>
+</body>
+</html>
